@@ -5,7 +5,6 @@ import (
 	"log"
 	"os/exec"
 	"runtime"
-	"strconv"
 
 	wailsrt "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -84,16 +83,24 @@ func (a *App) OpenSSHProxy(username string, lhost string, rip string, rport stri
 	if rport == "" {
 		rport = "22"
 	}
-	exe := "ssh"
 	if runtime.GOOS == "windows" {
-		exe = "C:\\Windows\\System32\\OpenSSH\\ssh.exe"
+		cmd := exec.Command("powershell",
+			"-NoProfile",
+			"-Command",
+			`Start-Process powershell -ArgumentList '-NoExit','-Command','ssh -D `+lhost+` `+username+`@`+rip+` -p `+rport+`'`)
+		a.subprocess = append(a.subprocess, cmd)
+		err := cmd.Start()
+		log.Println("ssh pid", cmd.Process.Pid)
+		return err
+	} else {
+		cmd := exec.Command("ssh", "-D", lhost, username+"@"+rip, "-p", rport)
+		log.Println("ssh", "-D", lhost, username+"@"+rip, "-p", rport)
+		a.subprocess = append(a.subprocess, cmd)
+		err := cmd.Start()
+		log.Println("ssh pid", cmd.Process.Pid)
+		return err
 	}
-	cmd := exec.Command(exe, "-D", lhost, username+"@"+rip, "-p", rport)
-	log.Println(exe, "-D", lhost, username+"@"+rip, "-p", rport)
-	a.subprocess = append(a.subprocess, cmd)
-	err := cmd.Start()
-	log.Println("ssh pid", cmd.Process.Pid)
-	return err
+
 }
 
 // 打开chrome
@@ -109,15 +116,15 @@ func (a *App) OpenBrowser(chromepath string, proxyport string, rhost string) err
 }
 
 func (a *App) shutdown(ctx context.Context) {
-	for _, cmd := range a.subprocess {
-		if cmd != nil {
-			if runtime.GOOS == "windows" {
-				killCmd := exec.Command("taskkill", "/F", "/T", "/PID", strconv.Itoa(cmd.Process.Pid))
-				log.Println("taskkill", "/F", "/T", "/PID", strconv.Itoa(cmd.Process.Pid))
-				killCmd.Run()
-			} else {
-				cmd.Process.Kill()
-			}
-		}
-	}
+	// for _, cmd := range a.subprocess {
+	// 	if cmd != nil {
+	// 		if runtime.GOOS == "windows" {
+	// 			killCmd := exec.Command("taskkill", "/F", "/T", "/PID", strconv.Itoa(cmd.Process.Pid))
+	// 			log.Println("taskkill", "/F", "/T", "/PID", strconv.Itoa(cmd.Process.Pid))
+	// 			killCmd.Run()
+	// 		} else {
+	// 			cmd.Process.Kill()
+	// 		}
+	// 	}
+	// }
 }
