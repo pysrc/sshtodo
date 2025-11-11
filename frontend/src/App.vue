@@ -98,7 +98,7 @@ async function openChrome() {
           <label class="form-label">用户名</label>
           <input class="form-input" v-model="username" placeholder="例如：root" />
         </div>
-        <div class="form-group full-width">
+        <div class="form-group">
           <label class="form-label">本地 SOCKS5 绑定地址</label>
           <input class="form-input" v-model="localbind" placeholder="例如：127.0.0.1:1080" />
         </div>
@@ -139,7 +139,7 @@ body {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 11px;
 }
 
 /* 区块样式 */
@@ -222,10 +222,6 @@ body {
   grid-template-columns: 1fr 1fr;
   gap: 16px;
   margin-bottom: 20px;
-}
-
-.form-group.full-width {
-  grid-column: 1 / -1;
 }
 
 .form-label {
