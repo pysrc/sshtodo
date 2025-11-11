@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 
 	wailsrt "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -11,8 +13,7 @@ import (
 
 // App struct
 type App struct {
-	ctx        context.Context
-	subprocess []*exec.Cmd
+	ctx context.Context
 }
 
 // NewApp creates a new App application struct
@@ -24,7 +25,6 @@ func NewApp() *App {
 // so we can call the runtime methods
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	a.subprocess = []*exec.Cmd{}
 }
 
 // 检查ssh命令是否存在
@@ -78,8 +78,6 @@ func (a *App) OpenFile() string {
 
 // 打开ssh代理
 func (a *App) OpenSSHProxy(username string, lhost string, rip string, rport string) error {
-	// 执行下面的命令
-	// ssh -D 0.0.0.0:1080 user@
 	if rport == "" {
 		rport = "22"
 	}
@@ -88,14 +86,12 @@ func (a *App) OpenSSHProxy(username string, lhost string, rip string, rport stri
 			"-NoProfile",
 			"-Command",
 			`Start-Process powershell -ArgumentList '-NoExit','-Command','ssh -D `+lhost+` `+username+`@`+rip+` -p `+rport+`'`)
-		a.subprocess = append(a.subprocess, cmd)
 		err := cmd.Start()
 		log.Println("ssh pid", cmd.Process.Pid)
 		return err
 	} else {
 		cmd := exec.Command("ssh", "-D", lhost, username+"@"+rip, "-p", rport)
 		log.Println("ssh", "-D", lhost, username+"@"+rip, "-p", rport)
-		a.subprocess = append(a.subprocess, cmd)
 		err := cmd.Start()
 		log.Println("ssh pid", cmd.Process.Pid)
 		return err
@@ -105,26 +101,24 @@ func (a *App) OpenSSHProxy(username string, lhost string, rip string, rport stri
 
 // 打开chrome
 func (a *App) OpenBrowser(chromepath string, proxyport string, rhost string) error {
-	// 执行下面的命令
-	// chrome --proxy-server="socks5://127.0.0.1:1080"
-	cmd := exec.Command(chromepath, "--proxy-server=socks5://127.0.0.1:"+proxyport)
-	log.Println(chromepath, "--proxy-server=socks5://127.0.0.1:"+proxyport)
-	a.subprocess = append(a.subprocess, cmd)
+	userDataDir := "./chrome_" + rhost
+	if err := os.MkdirAll(userDataDir, 0755); err != nil {
+		log.Fatal(err)
+	}
+
+	absPath, _ := filepath.Abs(userDataDir)
+
+	cmd := exec.Command(chromepath,
+		"--proxy-server=socks5://127.0.0.1:"+proxyport,
+		"--no-first-run",
+		"--disable-default-apps",
+		"--no-default-browser-check",
+		"--user-data-dir="+absPath,
+	)
 	err := cmd.Start()
 	log.Println("chrome pid", cmd.Process.Pid)
 	return err
 }
 
 func (a *App) shutdown(ctx context.Context) {
-	// for _, cmd := range a.subprocess {
-	// 	if cmd != nil {
-	// 		if runtime.GOOS == "windows" {
-	// 			killCmd := exec.Command("taskkill", "/F", "/T", "/PID", strconv.Itoa(cmd.Process.Pid))
-	// 			log.Println("taskkill", "/F", "/T", "/PID", strconv.Itoa(cmd.Process.Pid))
-	// 			killCmd.Run()
-	// 		} else {
-	// 			cmd.Process.Kill()
-	// 		}
-	// 	}
-	// }
 }
